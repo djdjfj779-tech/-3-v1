@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Выживание 3D: Мир и Арена</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;font-family:system-ui,-apple-system,sans-serif}
+html,body{width:100%;height:100%;overflow:hidden;background:#0f172a;color:#fff}
+#game-wrap{position:fixed;inset:0;width:100vw;height:100vh;overflow:hidden;background:#1e293b}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:10}
+.hud-top-left{position:absolute;top:10px;left:10px;background:rgba(15,23,42,.72);padding:7px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);font-size:12px;backdrop-filter:blur(4px);min-width:145px}
+.stat-row{display:flex;align-items:center;justify-content:space-between;margin-top:4px;gap:6px}
+.bar-bg{flex:1;height:7px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;transition:width .2s}
+.hud-top-right{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:auto}
+.top-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.btn{background:rgba(15,23,42,.82);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;pointer-events:auto;active:transform:scale(.96)}
+.btn:active{transform:scale(.95);background:#334155}
+.btn-accent{background:#2563eb;border-color:#60a5fa}
+.btn-gold{background:#d97706;border-color:#fbbf24}
+.btn-danger{background:#dc2626;border-color:#f87171}
+#crosshair{position:absolute;top:50%;left:50%;width:14px;height:14px;transform:translate(-50%,-50%);pointer-events:none}
+#crosshair::before,#crosshair::after{content:"";position:absolute;background:rgba(255,255,255,.8)}
+#crosshair::before{top:6px;left:0;width:14px;height:2px}
+#crosshair::after{top:0;left:6px;width:2px;height:14px}
+#arena-banner{position:absolute;top:54px;left:50%;transform:translateX(-50%);background:rgba(180,83,9,.9);border:2px solid #fbbf24;padding:5px 14px;border-radius:20px;font-size:13px;font-weight:700;display:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#toast{position:absolute;top:92px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.2);padding:5px 12px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:80vw}
+#hotbar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:5px;background:rgba(15,23,42,.8);padding:5px;border-radius:10px;border:1px solid rgba(255,255,255,.25);pointer-events:auto;z-index:15}
+.slot{width:42px;height:42px;background:rgba(30,41,59,.9);border:2px solid #475569;border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:pointer;font-size:18px}
+.slot.active{border-color:#fbbf24;background:rgba(51,65,85,.95);box-shadow:0 0 8px rgba(251,191,36,.4)}
+.slot.selected-move{border-color:#38bdf8;box-shadow:0 0 8px #38bdf8}
+.slot-cnt{position:absolute;bottom:1px;right:3px;font-size:10px;font-weight:700;color:#f8fafc;text-shadow:1px 1px 0 #000}
+.slot-lbl{font-size:8px;color:#cbd5e1;max-width:38px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+#joy-zone{position:absolute;bottom:16px;left:16px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);pointer-events:auto;touch-action:none}
+#joy-stick{position:absolute;top:35px;left:35px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.45);pointer-events:none}
+#action-zone{position:absolute;bottom:16px;right:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:auto}
+.act-row{display:flex;gap:8px}
+.act-btn{width:54px;height:54px;border-radius:50%;background:rgba(37,99,235,.82);border:2px solid #93c5fd;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.act-btn:active{transform:scale(.92)}
+.act-btn.green{background:rgba(22,163,74,.85);border-color:#86efac}
+.act-btn.amber{background:rgba(217,119,6,.88);border-color:#fde047}
+.modal{position:fixed;inset:0;background:rgba(2,6,23,.85);display:none;align-items:center;justify-content:center;z-index:50;padding:12px;pointer-events:auto}
+.modal-box{background:#1e293b;border:1px solid #475569;border-radius:14px;width:100%;max-width:540px;max-height:90vh;overflow-y:auto;padding:14px;box-shadow:0 12px 32px rgba(0,0,0,.6)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:8px;margin-bottom:10px}
+.modal-title{font-size:16px;font-weight:700}
+.inv-layout{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-bottom:12px}
+.armor-col{display:flex;flex-direction:column;gap:5px}
+.player-preview{width:86px;height:182px;background:#0f172a;border:1px solid #334155;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+.craft-area{display:flex;align-items:center;gap:8px}
+.grid-2x2{display:grid;grid-template-columns:repeat(2,44px);gap:4px}
+.grid-3x3{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+.inv-grid{display:grid;grid-template-columns:repeat(7,42px);gap:5px;justify-content:center;margin-top:8px}
+.trade-item{display:flex;justify-content:space-between;align-items:center;background:#0f172a;padding:8px 10px;border-radius:8px;margin-bottom:6px;border:1px solid #334155;font-size:13px}
+#menu-screen,#death-screen{position:fixed;inset:0;background:linear-gradient(135deg,#0f172a,#1e3a8a);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;padding:20px;text-align:center}
+#death-screen{background:rgba(127,29,29,.94);display:none}
+.menu-card{background:rgba(15,23,42,.85);border:1px solid rgba(255,255,255,.2);padding:24px;border-radius:16px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:12px}
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div class="hud-top-left">
+      <div id="loc-info" style="font-weight:700;color:#93c5fd">0, 0 • Поверхность</div>
+      <div class="stat-row"><span>❤️</span><div class="bar-bg"><div id="bar-hp" class="bar-fill" style="width:100%;background:#ef4444"></div></div><span id="val-hp">100</span></div>
+      <div class="stat-row"><span>🍖</span><div class="bar-bg"><div id="bar-food" class="bar-fill" style="width:100%;background:#f59e0b"></div></div><span id="val-food">10</span></div>
+      <div class="stat-row"><span>💧</span><div class="bar-bg"><div id="bar-water" class="bar-fill" style="width:100%;background:#3b82f6"></div></div><span id="val-water">10</span></div>
+      <div class="stat-row"><span>🌡️</span><div class="bar-bg"><div id="bar-temp" class="bar-fill" style="width:100%;background:#10b981"></div></div><span id="val-temp">100%</span></div>
+    </div>
+    <div class="hud-top-right">
+      <div style="background:rgba(15,23,42,.72);padding:5px 10px;border-radius:8px;font-size:12px;border:1px solid rgba(255,255,255,.15)" id="time-weather">☀️ День • Ясно</div>
+      <div class="top-btns">
+        <button class="btn" id="btn-cam">👁️ 3-е лицо</button>
+        <button class="btn" id="btn-sound">🔊 Звук</button>
+        <button class="btn" id="btn-fs">⛶ Полный экран</button>
+        <button class="btn btn-accent" id="btn-inv">🎒 Инвентарь</button>
+        <button class="btn" id="btn-menu">🏠 Меню</button>
+      </div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="arena-banner">⚔️ Арена • Ставка: <span id="arena-bet-val">0</span> 💎</div>
+    <div id="toast"></div>
+    <div id="hotbar"></div>
+    <div id="joy-zone"><div id="joy-stick"></div></div>
+    <div id="action-zone">
+      <div class="act-row">
+        <button class="act-btn amber" id="btn-context" style="display:none">💬<br>Открыть</button>
+        <button class="act-btn green" id="btn-use" style="display:none">✨<br>Исп.</button>
+      </div>
+      <div class="act-row">
+        <button class="act-btn" id="btn-jump">⬆️<br>Прыжок</button>
+        <button class="act-btn" id="btn-act">✋<br>Удар</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modal-ui" class="modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-title">Инвентарь</div>
+      <button class="btn btn-danger" id="btn-close-modal">✖ Закрыть</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="menu-screen">
+  <div class="menu-card">
+    <h1 style="font-size:24px">⛏️ Выживание 3D</h1>
+    <p style="font-size:13px;color:#cbd5e1">Бесконечный мир, катакомбы, океан, рыбалка, деревни, торговля и арена</p>
+    <button class="btn btn-accent" style="padding:12px;font-size:15px" id="btn-new-world">🌍 Создать новый мир</button>
+    <button class="btn btn-gold" style="padding:12px;font-size:15px" id="btn-load-world">📂 Продолжить старый мир</button>
+  </div>
+</div>
+
+<div id="death-screen">
+  <div class="menu-card" style="border-color:#f87171">
+    <h1 style="font-size:26px;color:#fca5a5">💀 Вы погибли!</h1>
+    <p style="font-size:14px">Здоровье упало до 0.</p>
+    <button class="btn btn-accent" style="padding:12px;font-size:15px" id="btn-respawn">🔄 Возродиться</button>
+    <button class="btn" style="padding:10px" id="btn-death-menu">🏠 В главное меню</button>
+  </div>
+</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const ITEMS = {
+  log: {name:'Древесина', icon:'🪵', stack:64},
+  planks: {name:'Доски', icon:'🟫', stack:64},
+  stick: {name:'Палка', icon:'🥢', stack:64},
+  cobble: {name:'Камень', icon:'🪨', stack:64},
+  coal: {name:'Уголь', icon:'⚫', stack:64},
+  iron: {name:'Железо', icon:'⛓️', stack:64},
+  gold: {name:'Золото', icon:'🪙', stack:64},
+  diamond: {name:'Алмаз', icon:'💎', stack:64},
+  emerald: {name:'Изумруд', icon:'❇️', stack:64},
+  fur: {name:'Шкура', icon:'🧶', stack:64},
+  workbench: {name:'Верстак', icon:'🪚', stack:16, placeable:true},
+  furnace: {name:'Печка', icon:'🔥', stack:16, placeable:true},
+  chest: {name:'Сундук', icon:'🧰', stack:16, placeable:true},
+  campfire: {name:'Костёр', icon:'🏕️', stack:16, placeable:true},
+  wall: {name:'Стена', icon:'🧱', stack:64, placeable:true},
+  axe: {name:'Топор', icon:'🪓', stack:1, tool:'axe', dmg:18},
+  pickaxe: {name:'Кирка', icon:'⛏️', stack:1, tool:'pick', dmg:15},
+  sword: {name:'Меч', icon:'🗡️', stack:1, tool:'sword', dmg:32},
+  pistol: {name:'Пистолет', icon:'🔫', stack:1, tool:'gun', dmg:50},
+  rod_float: {name:'Поплавочная', icon:'🎣', stack:1, rod:'float'},
+  rod_spin: {name:'Спиннинг', icon:'🪝', stack:1, rod:'spin'},
+  rod_feeder: {name:'Фидер', icon:'🎋', stack:1, rod:'feeder'},
+  raw_meat: {name:'Сырое мясо', icon:'🥩', stack:32, food:2, raw:true},
+  cooked_meat: {name:'Жареное мясо', icon:'🍖', stack:32, food:5},
+  fish_crucian: {name:'Карась', icon:'🐟', stack:32, food:2, raw:true},
+  fish_pike: {name:'Щука', icon:'🐠', stack:32, food:3, raw:true},
+  fish_carp: {name:'Карп', icon:'🐡', stack:32, food:3, raw:true},
+  fish_sword: {name:'Рыба-меч', icon:'⚔️', stack:1, tool:'sword', dmg:38, food:4},
+  fish_poison: {name:'Ядовитая рыба', icon:'☠️', stack:16, poison:true},
+  cooked_fish: {name:'Жареная рыба', icon:'🍣', stack:32, food:4},
+  flask: {name:'Фляга воды', icon:'🧴', stack:1, drink:5},
+  winter_coat: {name:'Зимняя куртка', icon:'🧥', stack:1, armor:1, warm:true},
+  helmet: {name:'Шлем', icon:'⛑️', stack:1, armor:0},
+  chestplate: {name:'Нагрудник', icon:'🦺', stack:1, armor:1},
+  leggings: {name:'Поножи', icon:'👖', stack:1, armor:2},
+  boots: {name:'Ботинки', icon:'🥾', stack:1, armor:3},
+  medkit: {name:'Аптечка', icon:'🩹', stack:16, heal:45},
+  potion_speed: {name:'Зелье скорости', icon:'🧪', stack:8, buff:'speed'},
+  potion_anti: {name:'Противоядие', icon:'⚗️', stack:8, buff:'cure'},
+  compass: {name:'Карта деревень', icon:'🧭', stack:1, map:true}
+};
+
+const RECIPES_2X2 = [
+  {in:{log:1}, out:{id:'planks', cnt:4}, label:'1 Древесина → 4 Доски'},
+  {in:{planks:4}, out:{id:'workbench', cnt:1}, label:'4 Доски → Верстак'},
+  {in:{planks:2}, out:{id:'stick', cnt:4}, label:'2 Доски → 4 Палки'}
+];
+
+const RECIPES_3X3 = [
+  {in:{planks:4}, out:{id:'workbench', cnt:1}, label:'4 Доски → Верстак'},
+  {in:{planks:3, stick:2}, out:{id:'axe', cnt:1}, label:'3 Доски + 2 Палки → Топор'},
+  {in:{cobble:3, stick:2}, out:{id:'pickaxe', cnt:1}, label:'3 Камня + 2 Палки → Кирка'},
+  {in:{iron:2, stick:1}, out:{id:'sword', cnt:1}, label:'2 Железа + 1 Палка → Меч'},
+  {in:{cobble:8}, out:{id:'furnace', cnt:1}, label:'8 Камня → Печка'},
+  {in:{planks:8}, out:{id:'chest', cnt:1}, label:'8 Досок → Сундук'},
+  {in:{log:3, coal:1}, out:{id:'campfire', cnt:1}, label:'3 Древа + 1 Уголь → Костёр'},
+  {in:{planks:2, cobble:2}, out:{id:'wall', cnt:4}, label:'2 Доски + 2 Камня → 4 Стены'},
+  {in:{fur:4}, out:{id:'winter_coat', cnt:1}, label:'4 Шкуры → Зимняя куртка'},
+  {in:{iron:5}, out:{id:'helmet', cnt:1}, label:'5 Железа → Шлем'},
+  {in:{iron:8}, out:{id:'chestplate', cnt:1}, label:'8 Железа → Нагрудник'},
+  {in:{iron:7}, out:{id:'leggings', cnt:1}, label:'7 Железа → Поножи'},
+  {in:{iron:4}, out:{id:'boots', cnt:1}, label:'4 Железа → Ботинки'},
+  {in:{planks:3}, out:{id:'flask', cnt:1}, label:'3 Доски → Фляга'}
+];
+
+const SFX = {
+  ctx: null, enabled: true,
+  init(){ if(!this.ctx) this.ctx = new (window.AudioContext||window.webkitAudioContext)(); },
+  play(type){
+    if(!this.enabled || state.dead) return;
+    this.init();
+    if(this.ctx.state==='suspended') this.ctx.resume();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain); gain.connect(this.ctx.destination);
+    if(type==='chop'){ osc.type='triangle'; osc.frequency.setValueAtTime(140,now); osc.frequency.exponentialRampToValueAtTime(55,now+0.12); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.13); osc.start(now); osc.stop(now+0.14); }
+    else if(type==='mine'){ osc.type='square'; osc.frequency.setValueAtTime(520,now); osc.frequency.exponentialRampToValueAtTime(180,now+0.09); gain.gain.setValueAtTime(0.18,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.1); osc.start(now); osc.stop(now+0.11); }
+    else if(type==='hurt'){ osc.type='sawtooth'; osc.frequency.setValueAtTime(190,now); osc.frequency.linearRampToValueAtTime(80,now+0.22); gain.gain.setValueAtTime(0.3,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.23); osc.start(now); osc.stop(now+0.24); }
+    else if(type==='moo'){ osc.type='sawtooth'; osc.frequency.setValueAtTime(115,now); osc.frequency.linearRampToValueAtTime(85,now+0.45); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.48); osc.start(now); osc.stop(now+0.5); }
+    else if(type==='villager_hurt'){ osc.type='triangle'; osc.frequency.setValueAtTime(420,now); osc.frequency.linearRampToValueAtTime(640,now+0.15); osc.frequency.linearRampToValueAtTime(300,now+0.32); gain.gain.setValueAtTime(0.28,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.34); osc.start(now); osc.stop(now+0.35); }
+    else if(type==='golem'){ osc.type='sawtooth'; osc.frequency.setValueAtTime(75,now); osc.frequency.exponentialRampToValueAtTime(32,now+0.35); gain.gain.setValueAtTime(0.4,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.38); osc.start(now); osc.stop(now+0.4); }
+    else if(type==='gun'){ osc.type='sawtooth'; osc.frequency.setValueAtTime(880,now); osc.frequency.exponentialRampToValueAtTime(60,now+0.18); gain.gain.setValueAtTime(0.45,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.2); osc.start(now); osc.stop(now+0.21); }
+    else if(type==='coin'){ osc.type='sine'; osc.frequency.setValueAtTime(980,now); osc.frequency.setValueAtTime(1320,now+0.07); gain.gain.setValueAtTime(0.2,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.22); osc.start(now); osc.stop(now+0.23); }
+    else if(type==='splash'){ osc.type='sine'; osc.frequency.setValueAtTime(300,now); osc.frequency.exponentialRampToValueAtTime(120,now+0.2); gain.gain.setValueAtTime(0.2,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.22); osc.start(now); osc.stop(now+0.23); }
+    else if(type==='step'){ osc.type='sine'; osc.frequency.setValueAtTime(90,now); gain.gain.setValueAtTime(0.07,now); gain.gain.exponentialRampToValueAtTime(0.005,now+0.05); osc.start(now); osc.stop(now+0.06); }
+  }
+};
+const state = {
+  hp: 100, maxHp: 100, food: 10, water: 10, temp: 100,
+  x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0,
+  hotbar: new Array(7).fill(null),
+  inv: new Array(21).fill(null),
+  armor: new Array(4).fill(null),
+  activeSlot: 0, selectedMove: null,
+  camMode: 3, dead: false, isModalOpen: false,
+  time: 0.25, weather: 'Ясно', hungerTimer: 0,
+  inCave: false, fishing: null, finisherTimer: 0,
+  entities: [], objects: [], villages: [], chests: []
+};
+
+function notify(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(t._tm); t._tm = setTimeout(()=>t.style.opacity=0, 2400);
+}
+
+function addItem(id, cnt=1){
+  const max = ITEMS[id].stack;
+  for(let arr of [state.hotbar, state.inv]){
+    for(let i=0;i<arr.length;i++){
+      if(arr[i] && arr[i].id===id && arr[i].cnt<max){
+        const add = Math.min(max-arr[i].cnt, cnt);
+        arr[i].cnt += add; cnt -= add;
+        if(cnt<=0){ renderHotbar(); return true; }
+      }
+    }
+  }
+  for(let arr of [state.hotbar, state.inv]){
+    for(let i=0;i<arr.length;i++){
+      if(!arr[i]){
+        const add = Math.min(max, cnt);
+        arr[i] = {id, cnt:add}; cnt -= add;
+        if(cnt<=0){ renderHotbar(); return true; }
+      }
+    }
+  }
+  renderHotbar(); return cnt===0;
+}
+
+function countItem(id){
+  let total = 0;
+  for(let arr of [state.hotbar, state.inv]) for(let s of arr) if(s && s.id===id) total += s.cnt;
+  return total;
+}
+
+function removeItem(id, cnt=1){
+  for(let arr of [state.hotbar, state.inv]){
+    for(let i=0;i<arr.length;i++){
+      if(arr[i] && arr[i].id===id){
+        const sub = Math.min(arr[i].cnt, cnt);
+        arr[i].cnt -= sub; cnt -= sub;
+        if(arr[i].cnt<=0) arr[i] = null;
+        if(cnt<=0){ renderHotbar(); return true; }
+      }
+    }
+  }
+  renderHotbar(); return false;
+}
+
+function getTerrainHeight(x, z){
+  const oceanDist = Math.hypot(x - 140, z - 140);
+  if(oceanDist < 95){
+    const depth = (95 - oceanDist) * 0.16;
+    return -Math.min(14, depth);
+  }
+  const lakeDist = Math.hypot(x + 45, z - 35);
+  if(lakeDist < 24){
+    return -Math.min(5, (24 - lakeDist) * 0.22);
+  }
+  return Math.sin(x*0.04)*Math.cos(z*0.04)*1.4 + Math.sin(x*0.015+z*0.015)*1.2;
+}
+
+let scene, camera, renderer, playerMesh, sunLight, ambLight;
+const keys = {}; const joy = {active:false, dx:0, dy:0, id:null};
+
+function init3D(){
+  const canvas = document.getElementById('c');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x7dd3fc);
+  scene.fog = new THREE.FogExp2(0x7dd3fc, 0.0085);
+  camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 220);
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+
+  ambLight = new THREE.AmbientLight(0xffffff, 0.55);
+  scene.add(ambLight);
+  sunLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+  sunLight.position.set(50, 90, 40);
+  sunLight.castShadow = true;
+  scene.add(sunLight);
+
+  // Рельеф земли с углублением моря
+  const geo = new THREE.PlaneGeometry(500, 500, 120, 120);
+  geo.rotateX(-Math.PI/2);
+  const pos = geo.attributes.position;
+  const colors = [];
+  for(let i=0;i<pos.count;i++){
+    const vx = pos.getX(i), vz = pos.getZ(i);
+    const vy = getTerrainHeight(vx, vz);
+    pos.setY(i, vy);
+    if(vy < -0.3) colors.push(0.76, 0.70, 0.50); // песок на дне
+    else if(vy < 0.4) colors.push(0.85, 0.78, 0.55); // берег
+    else colors.push(0.22, 0.55, 0.24); // трава
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.9}));
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Статичная вода на уровне Y = 0
+  const waterGeo = new THREE.PlaneGeometry(500, 500);
+  waterGeo.rotateX(-Math.PI/2);
+  const waterMat = new THREE.MeshStandardMaterial({color:0x0284c7, transparent:true, opacity:0.72, roughness:0.15, metalness:0.3});
+  const water = new THREE.Mesh(waterGeo, waterMat);
+  water.position.y = 0;
+  scene.add(water);
+
+  // Персонаж
+  playerMesh = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7,1.0,0.4), new THREE.MeshStandardMaterial({color:0x2563eb}));
+  body.position.y = 1.1; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.55,0.55), new THREE.MeshStandardMaterial({color:0xfcd34d}));
+  head.position.y = 1.9; head.castShadow = true;
+  playerMesh.add(body, head);
+  scene.add(playerMesh);
+
+  window.addEventListener('resize', ()=>{
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+function clearWorldObjects(){
+  for(let o of state.objects) if(o.mesh) scene.remove(o.mesh);
+  for(let e of state.entities) if(e.mesh) scene.remove(e.mesh);
+  state.objects = []; state.entities = []; state.villages = []; state.chests = [];
+}
+
+function spawnTree(x, z){
+  const y = getTerrainHeight(x, z);
+  if(y < 0.5) return;
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.45,3.2,8), new THREE.MeshStandardMaterial({color:0x5c3a21}));
+  trunk.position.y = 1.6; trunk.castShadow = true;
+  const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.1,4.2,8), new THREE.MeshStandardMaterial({color:0x15803d}));
+  leaves.position.y = 4.2; leaves.castShadow = true;
+  g.add(trunk, leaves);
+  g.position.set(x, y, z);
+  scene.add(g);
+  state.objects.push({type:'tree', x, y, z, hp:60, mesh:g, solid:true, r:0.7});
+}
+
+function spawnRock(x, z, ore='cobble'){
+  const y = getTerrainHeight(x, z);
+  const cols = {cobble:0x64748b, coal:0x1e293b, iron:0xd97706, gold:0xfacc15, diamond:0x38bdf8, emerald:0x10b981};
+  const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0), new THREE.MeshStandardMaterial({color:cols[ore]||0x64748b, roughness:0.7}));
+  m.position.set(x, y+0.7, z); m.castShadow = true;
+  scene.add(m);
+  state.objects.push({type:'rock', ore, x, y, z, hp:80, mesh:m, solid:true, r:1.0});
+}
+
+function spawnCaveEntrance(x, z){
+  const y = getTerrainHeight(x, z);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4.2, 1.2, 12), new THREE.MeshStandardMaterial({color:0x090d16}));
+  hole.position.set(x, y-0.3, z);
+  scene.add(hole);
+  state.objects.push({type:'cave_pit', x, y, z, mesh:hole, r:3.4});
+}
+
+function spawnHouse(x, z, isChurch=false){
+  const y = getTerrainHeight(x, z);
+  const w = isChurch ? 9 : 6, d = isChurch ? 12 : 6, h = isChurch ? 6 : 3.6;
+  const g = new THREE.Group();
+  // Сплошной текстурный пол
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), new THREE.MeshStandardMaterial({color:isChurch?0x94a3b8:0x78350f}));
+  floor.position.y = 0.15; floor.receiveShadow = true;
+  g.add(floor);
+  // Стены с проёмом двери спереди (+Z)
+  const wallMat = new THREE.MeshStandardMaterial({color:isChurch?0xcbd5e1:0xb45309});
+  const backW = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), wallMat); backW.position.set(0, h/2, -d/2);
+  const leftW = new THREE.Mesh(new THREE.BoxGeometry(0.4, h, d), wallMat); leftW.position.set(-w/2, h/2, 0);
+  const rightW = new THREE.Mesh(new THREE.BoxGeometry(0.4, h, d), wallMat); rightW.position.set(w/2, h/2, 0);
+  const frontL = new THREE.Mesh(new THREE.BoxGeometry(w/2-0.9, h, 0.4), wallMat); frontL.position.set(-w/4-0.45, h/2, d/2);
+  const frontR = new THREE.Mesh(new THREE.BoxGeometry(w/2-0.9, h, 0.4), wallMat); frontR.position.set(w/4+0.45, h/2, d/2);
+  g.add(backW, leftW, rightW, frontL, frontR);
+  // Крыша
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.78, isChurch?4.5:2.6, 4), new THREE.MeshStandardMaterial({color:isChurch?0x1d4ed8:0x7f1d1d}));
+  roof.position.y = h + (isChurch?2.2:1.3); roof.rotation.y = Math.PI/4;
+  g.add(roof);
+  g.position.set(x, y, z);
+  scene.add(g);
+  // Коллизии стен
+  state.objects.push({type:'wall_box', x, z:z-d/2, hw:w/2, hd:0.4, solid:true});
+  state.objects.push({type:'wall_box', x:x-w/2, z, hw:0.4, hd:d/2, solid:true});
+  state.objects.push({type:'wall_box', x:x+w/2, z, hw:0.4, hd:d/2, solid:true});
+  state.objects.push({type:'wall_box', x:x-w/4-0.45, z:z+d/2, hw:w/4-0.45, hd:0.4, solid:true});
+  state.objects.push({type:'wall_box', x:x+w/4+0.45, z:z+d/2, hw:w/4-0.45, hd:0.4, solid:true});
+  // Сундук внутри дома
+  const chestMesh = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.8), new THREE.MeshStandardMaterial({color:0xd97706}));
+  chestMesh.position.set(x, y+0.7, z-d/2+1.2);
+  scene.add(chestMesh);
+  const loot = [{id:'emerald', cnt:2+Math.floor(Math.random()*4)}, {id:'cooked_meat', cnt:3}, {id:'iron', cnt:2}];
+  state.objects.push({type:'chest', x, y, z:z-d/2+1.2, mesh:chestMesh, items:loot, r:1.2});
+}
+
+function spawnNPC(role, x, z, isArenaFighter=false, arenaId=null){
+  const y = getTerrainHeight(x, z);
+  const colors = {
+    villager:0x16a34a, fisher:0x0284c7, gunsmith:0x334155, butcher:0xdc2626,
+    priest:0x7e22ce, alchemist:0x0d9488, doctor:0xf8fafc, cartographer:0xea580c,
+    golem:0xd1d5db, cow:0x78350f, fighter:0xb91c1c
+  };
+  const g = new THREE.Group();
+  const isGolem = role==='golem', isCow = role==='cow';
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(isGolem?1.5:isCow?1.2:0.7, isGolem?1.8:isCow?0.8:1.1, isGolem?0.9:isCow?1.8:0.45),
+    new THREE.MeshStandardMaterial({color:colors[role]||0x16a34a})
+  );
+  body.position.y = isGolem?1.6:isCow?0.8:1.1; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.55,0.55), new THREE.MeshStandardMaterial({color:isCow?0x451a03:0xfde68a}));
+  head.position.set(0, isGolem?2.8:isCow?1.1:1.95, isCow?0.9:0);
+  g.add(body, head);
+  g.position.set(x, y, z);
+  scene.add(g);
+  state.entities.push({
+    role, x, y, z, vx:0, vy:0, vz:0, hp:200, maxHp:200, mesh:g,
+    hostile:false, isArenaFighter, arenaId, cd:0
+  });
+}
+
+function spawnVillage(cx, cz, isBig=false){
+  state.villages.push({x:cx, z:cz, isBig});
+  spawnHouse(cx-12, cz-10, false);
+  spawnHouse(cx+12, cz-10, false);
+  spawnHouse(cx, cz-18, true);
+  if(isBig){
+    spawnHouse(cx-16, cz+8, false);
+    spawnHouse(cx+16, cz+8, false);
+  }
+  spawnNPC('villager', cx-8, cz-4);
+  spawnNPC('fisher', cx+10, cz+4);
+  spawnNPC('gunsmith', cx-10, cz-6);
+  spawnNPC('butcher', cx+8, cz-6);
+  spawnNPC('priest', cx, cz-12);
+  spawnNPC('alchemist', cx-4, cz-12);
+  spawnNPC('doctor', cx+4, cz-12);
+  spawnNPC('cartographer', cx, cz-4);
+  spawnNPC('golem', cx, cz+2);
+
+  const ax = cx + (isBig ? 26 : 20), az = cz;
+  const ay = getTerrainHeight(ax, az);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(6.5, 7.3, 24), new THREE.MeshStandardMaterial({color:0xd97706, side:THREE.DoubleSide}));
+  ring.rotation.x = -Math.PI/2; ring.position.set(ax, ay+0.08, az);
+  scene.add(ring);
+  const bet = (isBig ? 12 : 4) + Math.floor(Math.random() * (isBig ? 18 : 8));
+  const arenaObj = {type:'arena', id:Math.random(), x:ax, y:ay, z:az, r:7.2, bet, active:false, isBig};
+  state.objects.push(arenaObj);
+  const fightersCount = isBig ? 4 : 1;
+  for(let i=0;i<fightersCount;i++){
+    const ang = (Math.PI*2/fightersCount)*i;
+    spawnNPC('fighter', ax + Math.cos(ang)*3.5, az + Math.sin(ang)*3.5, true, arenaObj.id);
+  }
+}
+
+function generateWorld(isNew=true){
+  clearWorldObjects();
+  if(isNew){
+    state.hp = 100; state.food = 10; state.water = 10; state.temp = 100;
+    state.hotbar = new Array(7).fill(null);
+    state.inv = new Array(21).fill(null);
+    state.armor = new Array(4).fill(null);
+    state.x = (Math.random()-0.5)*40;
+    state.z = (Math.random()-0.5)*40;
+    state.y = Math.max(0.5, getTerrainHeight(state.x, state.z)) + 0.5;
+  }
+  state.dead = false; state.inCave = false; state.fishing = null;
+  for(let i=0;i<95;i++){
+    const tx = (Math.random()-0.5)*260, tz = (Math.random()-0.5)*260;
+    if(Math.hypot(tx-state.x, tz-state.z)>8) spawnTree(tx, tz);
+  }
+  const ores = ['cobble','cobble','coal','iron','gold','diamond','emerald'];
+  for(let i=0;i<65;i++){
+    const rx = (Math.random()-0.5)*260, rz = (Math.random()-0.5)*260;
+    spawnRock(rx, rz, ores[Math.floor(Math.random()*ores.length)]);
+  }
+  spawnCaveEntrance(25, 25);
+  spawnCaveEntrance(-55, -40);
+  spawnVillage(35, -30, false);
+  spawnVillage(-75, -65, true);
+  for(let i=0;i<14;i++) spawnNPC('cow', (Math.random()-0.5)*140, (Math.random()-0.5)*140);
+  renderHotbar();
+  saveGame();
+}
+
+function saveGame(){
+  try{
+    localStorage.setItem('surv3d_save', JSON.stringify({
+      hp:state.hp, food:state.food, water:state.water, temp:state.temp,
+      x:state.x, y:state.y, z:state.z, hotbar:state.hotbar, inv:state.inv, armor:state.armor
+    }));
+  }catch(e){}
+}
+
+function loadGame(){
+  try{
+    const d = JSON.parse(localStorage.getItem('surv3d_save'));
+    if(!d) return false;
+    Object.assign(state, d);
+    generateWorld(false);
+    return true;
+  }catch(e){ return false; }
+}
+
+function renderHotbar(){
+  const hb = document.getElementById('hotbar');
+  hb.innerHTML = '';
+  for(let i=0;i<7;i++){
+    const s = state.hotbar[i];
+    const div = document.createElement('div');
+    div.className = 'slot' + (state.activeSlot===i?' active':'');
+    if(s){
+      div.innerHTML = `<span>${ITEMS[s.id].icon}</span><span class="slot-lbl">${ITEMS[s.id].name}</span>${s.cnt>1?`<span class="slot-cnt">${s.cnt}</span>`:''}`;
+    }
+    div.onclick = ()=>{ state.activeSlot = i; renderHotbar(); updateUseBtn(); };
+    hb.appendChild(div);
+  }
+  updateUseBtn();
+}
+
+function updateUseBtn(){
+  const s = state.hotbar[state.activeSlot];
+  const btn = document.getElementById('btn-use');
+  if(!s){ btn.style.display='none'; return; }
+  const it = ITEMS[s.id];
+  if(it.food || it.drink || it.heal || it.buff || it.placeable || it.map || it.poison){
+    btn.style.display='flex';
+    btn.innerHTML = it.placeable ? '📦<br>Ставить' : (it.food||it.poison) ? '🍖<br>Съесть' : it.drink ? '💧<br>Пить' : '✨<br>Исп.';
+  } else btn.style.display='none';
+}
+
+function closeModal(){
+  state.isModalOpen = false;
+  state.selectedMove = null;
+  document.getElementById('modal-ui').style.display = 'none';
+  for(let k in keys) keys[k] = false;
+  joy.active = false; joy.dx = 0; joy.dy = 0;
+  document.getElementById('joy-stick').style.transform = 'translate(0px,0px)';
+  if(document.activeElement) document.activeElement.blur();
+}
+
+function openModal(title, htmlBuilder){
+  state.isModalOpen = true;
+  for(let k in keys) keys[k] = false;
+  joy.active = false; joy.dx = 0; joy.dy = 0;
+  document.getElementById('modal-title').textContent = title;
+  const body = document.getElementById('modal-body');
+  body.innerHTML = '';
+  htmlBuilder(body);
+  document.getElementById('modal-ui').style.display = 'flex';
+}
+
+function openInventory(isWorkbench=false){
+  openModal(isWorkbench ? '🪚 Верстак (Сетка 3×3)' : '🎒 Инвентарь и Крафт 2×2', (body)=>{
+    const top = document.createElement('div');
+    top.className = 'inv-layout';
+    if(!isWorkbench){
+      const armorCol = document.createElement('div');
+      armorCol.className = 'armor-col';
+      ['Шлем','Нагрудник','Поножи','Ботинки'].forEach((lbl, idx)=>{
+        const sl = document.createElement('div');
+        sl.className = 'slot';
+        const ar = state.armor[idx];
+        sl.innerHTML = ar ? `<span>${ITEMS[ar.id].icon}</span>` : `<span style="font-size:9px;color:#64748b">${lbl}</span>`;
+        sl.onclick = ()=>{
+          if(ar){ addItem(ar.id, 1); state.armor[idx]=null; openInventory(false); }
+        };
+        armorCol.appendChild(sl);
+      });
+      const prev = document.createElement('div');
+      prev.className = 'player-preview';
+      prev.innerHTML = `<div style="font-size:38px">🧍</div><div style="font-size:11px;color:#93c5fd;margin-top:6px">HP: ${Math.ceil(state.hp)}/100</div>`;
+      top.append(armorCol, prev);
+    }
+
+    const craftBox = document.createElement('div');
+    craftBox.style.flex = '1';
+    const grid = document.createElement('div');
+    grid.className = isWorkbench ? 'grid-3x3' : 'grid-2x2';
+    const cells = isWorkbench ? 9 : 4;
+    for(let i=0;i<cells;i++){
+      const c = document.createElement('div'); c.className = 'slot';
+      grid.appendChild(c);
+    }
+    const recList = document.createElement('div');
+    recList.style.marginTop = '8px';
+    const recs = isWorkbench ? RECIPES_3X3 : RECIPES_2X2;
+    recs.forEach(r=>{
+      const can = Object.entries(r.in).every(([id,cnt])=>countItem(id)>=cnt);
+      const row = document.createElement('div');
+      row.className = 'trade-item';
+      row.innerHTML = `<span>${ITEMS[r.out.id].icon} ${r.label}</span>`;
+      const b = document.createElement('button');
+      b.className = 'btn ' + (can?'btn-accent':'');
+      b.textContent = 'Скрафтить'; b.disabled = !can;
+      b.onclick = ()=>{
+        for(let [id,cnt] of Object.entries(r.in)) removeItem(id, cnt);
+        addItem(r.out.id, r.out.cnt);
+        SFX.play('coin');
+        openInventory(isWorkbench);
+      };
+      row.appendChild(b);
+      recList.appendChild(row);
+    });
+    craftBox.append(grid, recList);
+    top.appendChild(craftBox);
+    body.appendChild(top);
+
+    const hint = document.createElement('div');
+    hint.style.cssText = 'font-size:11px;color:#94a3b8;text-align:center;margin-top:6px';
+    hint.textContent = 'Нажми на предмет, затем на пустую ячейку (или слот хотбара ниже), чтобы переложить';
+    body.appendChild(hint);
+
+    const renderBag = (arr, isHb)=>{
+      const g = document.createElement('div'); g.className = 'inv-grid';
+      arr.forEach((item, idx)=>{
+        const sl = document.createElement('div');
+        const key = (isHb?'H':'I')+idx;
+        sl.className = 'slot' + (state.selectedMove===key?' selected-move':'');
+        if(item) sl.innerHTML = `<span>${ITEMS[item.id].icon}</span><span class="slot-lbl">${ITEMS[item.id].name}</span>${item.cnt>1?`<span class="slot-cnt">${item.cnt}</span>`:''}`;
+        sl.onclick = ()=>{
+          if(item && ITEMS[item.id].armor!==undefined && !state.selectedMove){
+            const aIdx = ITEMS[item.id].armor;
+            if(!state.armor[aIdx]){ state.armor[aIdx]=item; arr[idx]=null; renderHotbar(); openInventory(isWorkbench); return; }
+          }
+          if(!state.selectedMove){
+            if(item) state.selectedMove = key;
+          } else {
+            const fromHb = state.selectedMove[0]==='H';
+            const fromIdx = parseInt(state.selectedMove.slice(1));
+            const fromArr = fromHb ? state.hotbar : state.inv;
+            const tmp = fromArr[fromIdx];
+            fromArr[fromIdx] = arr[idx];
+            arr[idx] = tmp;
+            state.selectedMove = null;
+            renderHotbar();
+          }
+          openInventory(isWorkbench);
+        };
+        g.appendChild(sl);
+      });
+      body.appendChild(g);
+    };
+    renderBag(state.inv, false);
+    const hbTitle = document.createElement('div');
+    hbTitle.style.cssText = 'font-size:11px;color:#fbbf24;text-align:center;margin-top:8px';
+    hbTitle.textContent = 'Нижняя панель быстрого доступа:';
+    body.appendChild(hbTitle);
+    renderBag(state.hotbar, true);
+  });
+}
+
+function openTrade(npc){
+  const trades = {
+    fisher: [
+      {give:'emerald', gCnt:2, get:'rod_float', getCnt:1},
+      {give:'emerald', gCnt:4, get:'rod_spin', getCnt:1},
+      {give:'emerald', gCnt:5, get:'rod_feeder', getCnt:1},
+      {give:'fish_pike', gCnt:1, get:'emerald', getCnt:2},
+      {give:'fish_sword', gCnt:1, get:'emerald', getCnt:8}
+    ],
+    gunsmith: [
+      {give:'emerald', gCnt:3, get:'sword', getCnt:1},
+      {give:'emerald', gCnt:5, get:'chestplate', getCnt:1}
+    ],
+    butcher: [
+      {give:'raw_meat', gCnt:2, get:'emerald', getCnt:1},
+      {give:'emerald', gCnt:1, get:'cooked_meat', getCnt:3}
+    ],
+    priest: [
+      {give:'gold', gCnt:2, get:'emerald', getCnt:3},
+      {give:'emerald', gCnt:4, get:'potion_anti', getCnt:1}
+    ],
+    alchemist: [
+      {give:'emerald', gCnt:3, get:'potion_speed', getCnt:1},
+      {give:'emerald', gCnt:3, get:'potion_anti', getCnt:1}
+    ],
+    doctor: [
+      {give:'emerald', gCnt:2, get:'medkit', getCnt:1}
+    ],
+    cartographer: [
+      {give:'emerald', gCnt:2, get:'compass', getCnt:1}
+    ],
+    villager: [
+      {give:'log', gCnt:8, get:'emerald', getCnt:1},
+      {give:'cobble', gCnt:16, get:'emerald', getCnt:1},
+      {give:'emerald', gCnt:1, get:'cooked_fish', getCnt:2}
+    ]
+  };
+  const list = [...(trades[npc.role]||trades.villager)];
+  if(npc.role==='gunsmith' && Math.random()<0.01){
+    list.unshift({give:'emerald', gCnt:15, get:'pistol', getCnt:1});
+  }
+  const names = {fisher:'🎣 Рыбак',gunsmith:'🔫 Оружейник',butcher:'🥩 Мясник',priest:'⛪ Священник',alchemist:'🧪 Алхимик',doctor:'🩺 Доктор',cartographer:'🧭 Картограф',villager:'🧑 Житель'};
+  openModal((names[npc.role]||'Торговля') + ` (Ваши ❇️: ${countItem('emerald')})`, (body)=>{
+    if(npc.role==='doctor'){
+      const healBtn = document.createElement('button');
+      healBtn.className = 'btn btn-accent'; healBtn.style.cssText = 'width:100%;margin-bottom:10px;padding:10px';
+      healBtn.textContent = '❤️ Полное лечение до 100 ХП (1 Изумруд)';
+      healBtn.disabled = countItem('emerald')<1 || state.hp>=100;
+      healBtn.onclick = ()=>{ removeItem('emerald',1); state.hp=100; SFX.play('coin'); openTrade(npc); };
+      body.appendChild(healBtn);
+    }
+    list.forEach(t=>{
+      const can = countItem(t.give)>=t.gCnt;
+      const row = document.createElement('div'); row.className = 'trade-item';
+      row.innerHTML = `<span>Отдать: ${t.gCnt} ${ITEMS[t.give].icon} ${ITEMS[t.give].name} → Получить: ${t.getCnt} ${ITEMS[t.get].icon} ${ITEMS[t.get].name}</span>`;
+      const b = document.createElement('button'); b.className = 'btn ' + (can?'btn-gold':'');
+      b.textContent = 'Обменять'; b.disabled = !can;
+      b.onclick = ()=>{ removeItem(t.give, t.gCnt); addItem(t.get, t.getCnt); SFX.play('coin'); saveGame(); openTrade(npc); };
+      row.appendChild(b); body.appendChild(row);
+    });
+  });
+}
+
+function openChest(obj){
+  openModal('🧰 Сундук', (body)=>{
+    const g = document.createElement('div'); g.className = 'inv-grid';
+    obj.items.forEach((it, idx)=>{
+      const sl = document.createElement('div'); sl.className = 'slot';
+      if(it) sl.innerHTML = `<span>${ITEMS[it.id].icon}</span><span class="slot-lbl">${ITEMS[it.id].name}</span><span class="slot-cnt">${it.cnt}</span>`;
+      sl.onclick = ()=>{ if(it && addItem(it.id, it.cnt)){ obj.items[idx]=null; SFX.play('coin'); openChest(obj); } };
+      g.appendChild(sl);
+    });
+    body.appendChild(g);
+  });
+}
+
+function openFurnace(){
+  openModal('🔥 Печка', (body)=>{
+    const recipes = [
+      {in:'raw_meat', out:'cooked_meat', lbl:'Сырое мясо → Жареное мясо'},
+      {in:'fish_crucian', out:'cooked_fish', lbl:'Карась → Жареная рыба'},
+      {in:'fish_pike', out:'cooked_fish', lbl:'Щука → Жареная рыба'},
+      {in:'fish_carp', out:'cooked_fish', lbl:'Карп → Жареная рыба'}
+    ];
+    recipes.forEach(r=>{
+      const can = countItem(r.in)>=1 && countItem('coal')>=1;
+      const row = document.createElement('div'); row.className = 'trade-item';
+      row.innerHTML = `<span>${r.lbl} (нужен 1 Уголь ⚫)</span>`;
+      const b = document.createElement('button'); b.className = 'btn ' + (can?'btn-gold':'');
+      b.textContent = 'Пожарить'; b.disabled = !can;
+      b.onclick = ()=>{ removeItem(r.in,1); removeItem('coal',1); addItem(r.out,1); SFX.play('coin'); openFurnace(); };
+      row.appendChild(b); body.appendChild(row);
+    });
+  });
+}
+
+function doUseItem(){
+  const s = state.hotbar[state.activeSlot];
+  if(!s) return;
+  const it = ITEMS[s.id];
+  if(it.placeable){
+    const px = state.x + Math.sin(state.yaw)*2.2;
+    const pz = state.z + Math.cos(state.yaw)*2.2;
+    const py = getTerrainHeight(px, pz);
+    const cols = {workbench:0xb45309, furnace:0x475569, chest:0xd97706, campfire:0xef4444, wall:0x78350f};
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,1.2), new THREE.MeshStandardMaterial({color:cols[s.id]||0xb45309}));
+    m.position.set(px, py+0.6, pz); scene.add(m);
+    state.objects.push({type:s.id, x:px, y:py, z:pz, mesh:m, items:[], r:1.2, solid:s.id==='wall', hw:0.6, hd:0.6});
+    s.cnt--; if(s.cnt<=0) state.hotbar[state.activeSlot] = null;
+    renderHotbar(); SFX.play('chop'); saveGame();
+    notify(`Установлено: ${it.name}`);
+  } else if(it.poison){
+    state.hp = Math.max(0, state.hp - 35);
+    SFX.play('hurt'); notify('☠️ Вы съели ядовитую рыбу! -35 ХП');
+    s.cnt--; if(s.cnt<=0) state.hotbar[state.activeSlot] = null;
+    renderHotbar(); checkDeath();
+  } else if(it.food){
+    state.food = Math.min(10, state.food + it.food);
+    state.hp = Math.min(100, state.hp + 8);
+    s.cnt--; if(s.cnt<=0) state.hotbar[state.activeSlot] = null;
+    renderHotbar(); notify(`Вы поели (+${it.food} сытости)`);
+  } else if(it.drink){
+    state.water = Math.min(10, state.water + it.drink);
+    notify('💧 Вы попили воды из фляги');
+  } else if(it.heal){
+    state.hp = Math.min(100, state.hp + it.heal);
+    s.cnt--; if(s.cnt<=0) state.hotbar[state.activeSlot] = null;
+    renderHotbar(); notify(`🩹 Использована аптечка (+${it.heal} ХП)`);
+  } else if(it.map){
+    const v = state.villages[0];
+    if(v) notify(`🧭 Ближайшая деревня на координатах: ${Math.round(v.x)}, ${Math.round(v.z)}`);
+  }
+}
+
+function doAttackOrFish(){
+  if(state.dead || state.isModalOpen) return;
+  const s = state.hotbar[state.activeSlot];
+  const it = s ? ITEMS[s.id] : null;
+  if(it && it.rod){
+    const frontY = getTerrainHeight(state.x + Math.sin(state.yaw)*4, state.z + Math.cos(state.yaw)*4);
+    if(!state.fishing){
+      if(frontY >= 0){ notify('Подойдите ближе к воде, чтобы забросить снасть!'); return; }
+      SFX.play('splash');
+      state.fishing = {rod:it.rod, timer:0, bite:false, reel:0};
+      notify(it.rod==='spin' ? '🪝 Блесна заброшена! Нажимайте «Удар» для плавной проводки' : '🎣 Снасть заброшена! Ждите поклёвки...');
+    } else {
+      if(state.fishing.rod==='spin' && !state.fishing.bite){
+        state.fishing.reel++;
+        SFX.play('splash');
+        if(state.fishing.reel>=3) state.fishing.bite = true;
+        else { notify(`🪝 Проводка блесны (${state.fishing.reel}/3)...`); return; }
+      }
+      if(state.fishing.bite){
+        const pool = it.rod==='spin' ? ['fish_pike','fish_sword','fish_crucian'] : it.rod==='feeder' ? ['fish_carp','fish_crucian','fish_pike'] : ['fish_crucian','fish_poison','fish_carp'];
+        const caught = pool[Math.floor(Math.random()*pool.length)];
+        addItem(caught, 1); SFX.play('coin');
+        notify(`🎉 Пойман улов: ${ITEMS[caught].icon} ${ITEMS[caught].name}!`);
+      } else notify('Слишком рано! Рыба ещё не клюнула.');
+      state.fishing = null;
+    }
+    return;
+  }
+  const dmg = it && it.dmg ? it.dmg : 10;
+  if(it && it.tool==='gun') SFX.play('gun');
+  for(let i=state.entities.length-1;i>=0;i--){
+    const e = state.entities[i];
+    if(Math.hypot(e.x - state.x, e.z - state.z) < (it&&it.tool==='gun'?28:3.4)){
+      e.hp -= dmg;
+      if(e.role==='cow') SFX.play('moo');
+      else if(e.role==='golem') SFX.play('golem');
+      else SFX.play('villager_hurt');
+      const inArena = state.objects.find(o=>o.type==='arena' && Math.hypot(state.x-o.x, state.z-o.z)<o.r);
+      if(e.isArenaFighter && inArena){
+        inArena.active = true;
+        if(e.hp <= 45 && e.hp > 0){
+          state.finisherTimer = 1.6; e.hp = 0; SFX.play('golem');
+          notify('💥 ДОБИВАНИЕ ОБ КОЛЕНО!');
+        }
+      } else if(!inArena && e.role!=='cow'){
+        state.entities.forEach(g=>{ if(g.role==='golem') g.hostile = true; });
+      }
+      if(e.hp <= 0){
+        scene.remove(e.mesh); state.entities.splice(i,1);
+        if(e.role==='cow'){ addItem('raw_meat',2); addItem('fur',1); }
+        if(e.isArenaFighter && inArena){
+          if(state.entities.filter(f=>f.arenaId===inArena.id).length===0){
+            addItem('emerald', inArena.bet); SFX.play('coin');
+            notify(`🏆 Победа на арене! Выиграно ${inArena.bet} 💎`);
+            inArena.active = false; inArena.bet = 5 + Math.floor(Math.random()*15);
+          }
+        }
+      } else notify(`Удар: -${dmg} ХП (осталось ${e.hp}/200)`);
+      return;
+    }
+  }
+  for(let i=state.objects.length-1;i>=0;i--){
+    const o = state.objects[i];
+    if((o.type==='tree' || o.type==='rock') && Math.hypot(o.x-state.x, o.z-state.z)<3.5){
+      if(o.type==='rock' && (!it || it.tool!=='pick')){
+        state.hp = Math.max(0, state.hp - 0.5); SFX.play('hurt');
+        notify('⚠️ Нужна кирка! Вы поранили руку о камень (-0.5 ХП)');
+        checkDeath(); return;
+      }
+      o.hp -= (o.type==='tree' && it && it.tool==='axe') ? 30 : (o.type==='rock' && it && it.tool==='pick') ? 30 : 15;
+      SFX.play(o.type==='tree' ? 'chop' : 'mine');
+      if(o.hp <= 0){
+        if(o.type==='tree'){
+          o.mesh.rotation.z = Math.PI/2;
+          setTimeout(()=>scene.remove(o.mesh), 600);
+          addItem('log', 4); notify('🌲 Дерево срублено! +4 Древесины');
+        } else {
+          scene.remove(o.mesh); addItem(o.ore, 2);
+          notify(`⛏️ Добыто: ${ITEMS[o.ore].name} (+2)`);
+        }
+        state.objects.splice(i,1);
+      }
+      return;
+    }
+  }
+}
+
+function checkDeath(){
+  if(state.hp <= 0 && !state.dead){
+    state.dead = true;
+    document.getElementById('death-screen').style.display = 'flex';
+  }
+}
+
+document.getElementById('btn-new-world').onclick = ()=>{ document.getElementById('menu-screen').style.display='none'; generateWorld(true); };
+document.getElementById('btn-load-world').onclick = ()=>{
+  if(loadGame()) document.getElementById('menu-screen').style.display='none';
+  else notify('Сохранение не найдено — создайте новый мир!');
+};
+document.getElementById('btn-respawn').onclick = ()=>{
+  state.dead = false; state.hp = 100; state.food = 10; state.water = 10;
+  state.y = Math.max(0.5, getTerrainHeight(state.x, state.z)) + 0.5;
+  document.getElementById('death-screen').style.display = 'none';
+};
+document.getElementById('btn-death-menu').onclick = ()=>{
+  document.getElementById('death-screen').style.display = 'none';
+  document.getElementById('menu-screen').style.display = 'flex';
+};
+document.getElementById('btn-menu').onclick = ()=>{ saveGame(); document.getElementById('menu-screen').style.display='flex'; };
+document.getElementById('btn-inv').onclick = ()=>openInventory(false);
+document.getElementById('btn-close-modal').onclick = closeModal;
+document.getElementById('btn-act').onclick = doAttackOrFish;
+document.getElementById('btn-use').onclick = doUseItem;
+document.getElementById('btn-jump').onclick = ()=>{ if(state.vy===0) state.vy = 7.5; };
+document.getElementById('btn-cam').onclick = (e)=>{ state.camMode = state.camMode===3 ? 1 : 3; e.target.textContent = state.camMode===3 ? '👁️ 3-е лицо' : '👁️ 1-е лицо'; };
+document.getElementById('btn-sound').onclick = (e)=>{ SFX.enabled = !SFX.enabled; e.target.textContent = SFX.enabled ? '🔊 Звук' : '🔇 Без звука'; };
+document.getElementById('btn-fs').onclick = ()=>{
+  const el = document.documentElement;
+  if(!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(()=>{});
+  else if(document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+};
+
+const joyZone = document.getElementById('joy-zone'), joyStick = document.getElementById('joy-stick');
+joyZone.addEventListener('touchstart', e=>{ e.preventDefault(); const t = e.changedTouches[0]; joy.active=true; joy.id=t.identifier; }, {passive:false});
+joyZone.addEventListener('touchmove', e=>{
+  e.preventDefault();
+  for(let t of e.changedTouches) if(t.identifier===joy.id){
+    const r = joyZone.getBoundingClientRect();
+    let dx = t.clientX - (r.left + r.width/2), dy = t.clientY - (r.top + r.height/2);
+    const dist = Math.min(35, Math.hypot(dx,dy)), ang = Math.atan2(dy,dx);
+    joy.dx = Math.cos(ang)*(dist/35); joy.dy = Math.sin(ang)*(dist/35);
+    joyStick.style.transform = `translate(${joy.dx*35}px, ${joy.dy*35}px)`;
+  }
+}, {passive:false});
+const resetJoy = ()=>{ joy.active=false; joy.dx=0; joy.dy=0; joyStick.style.transform='translate(0px,0px)'; };
+joyZone.addEventListener('touchend', resetJoy); joyZone.addEventListener('touchcancel', resetJoy);
+
+let lastTouchX = null;
+document.getElementById('c').addEventListener('touchstart', e=>{ if(e.target.id==='c') lastTouchX = e.touches[0].clientX; });
+document.getElementById('c').addEventListener('touchmove', e=>{
+  if(lastTouchX!==null){ const dx = e.touches[0].clientX - lastTouchX; state.yaw -= dx*0.007; lastTouchX = e.touches[0].clientX; }
+});
+document.getElementById('c').addEventListener('touchend', ()=>{ lastTouchX = null; });
+window.addEventListener('keydown', e=>{ if(!state.isModalOpen) keys[e.code]=true; });
+window.addEventListener('keyup', e=>{ keys[e.code]=false; });
+
+let lastTime = performance.now(), stepTimer = 0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastTime)/1000);
+  lastTime = now;
+  if(!scene) return;
+  if(!state.dead && !state.isModalOpen){
+    state.time = (state.time + dt*0.004) % 1;
+    const isNight = state.time > 0.72 || state.time < 0.18;
+    const isSunset = state.time >= 0.62 && state.time <= 0.72;
+    scene.background.setHex(isNight ? 0x090d16 : isSunset ? 0xf97316 : 0x7dd3fc);
+    scene.fog.color.copy(scene.background);
+    sunLight.intensity = isNight ? 0.2 : isSunset ? 0.65 : 0.95;
+    document.getElementById('time-weather').textContent = `${isNight?'🌙 Ночь':isSunset?'🌇 Закат':'☀️ День'} • ${state.weather}`;
+    state.hungerTimer += dt;
+    if(state.hungerTimer >= 300){
+      state.hungerTimer = 0;
+      state.food = Math.max(0, state.food - 1);
+      state.water = Math.max(0, state.water - 1);
+      if(state.food===0 || state.water===0){ state.hp = Math.max(0, state.hp - 5); checkDeath(); }
+    }
+    let mx = joy.dx, mz = joy.dy;
+    if(keys['KeyW']||keys['ArrowUp']) mz -= 1;
+    if(keys['KeyS']||keys['ArrowDown']) mz += 1;
+    if(keys['KeyA']||keys['ArrowLeft']) mx -= 1;
+    if(keys['KeyD']||keys['ArrowRight']) mx += 1;
+    const speed = 6.5;
+    const nx = state.x + (Math.sin(state.yaw)*(-mz) - Math.cos(state.yaw)*mx)*speed*dt;
+    const nz = state.z + (Math.cos(state.yaw)*(-mz) + Math.sin(state.yaw)*mx)*speed*dt;
+    let blocked = false;
+    for(let o of state.objects){
+      if(o.solid && o.type==='wall_box'){
+        if(Math.abs(nx - o.x) < o.hw + 0.45 && Math.abs(nz - o.z) < o.hd + 0.45) blocked = true;
+      }
+    }
+    if(!blocked){ state.x = nx; state.z = nz; }
+    if(Math.hypot(mx,mz)>0.1){
+      stepTimer += dt;
+      if(stepTimer>0.38){ stepTimer=0; SFX.play('step'); }
+    }
+    const groundY = state.inCave ? -18 : getTerrainHeight(state.x, state.z);
+    const inWater = !state.inCave && groundY < -0.8;
+    state.vy -= 18 * dt; state.y += state.vy * dt;
+    const targetY = inWater ? -0.9 : groundY;
+    if(state.y <= targetY){ state.y = targetY; state.vy = 0; }
+    if(inWater) state.water = Math.min(10, state.water + dt*0.5);
+    if(!state.inCave){
+      for(let o of state.objects){
+        if(o.type==='cave_pit' && Math.hypot(state.x-o.x, state.z-o.z)<o.r){
+          state.inCave = true; state.y = -18;
+          notify('🕳️ Вы провалились в подземные катакомбы!');
+        }
+      }
+    }
+    if(state.fishing && state.fishing.rod!=='spin' && !state.fishing.bite){
+      state.fishing.timer += dt;
+      if(state.fishing.timer > 3.2){ state.fishing.bite = true; SFX.play('splash'); notify('❗ КЛЮЁТ! Нажмите «Удар»!'); }
+    }
+    const activeArena = state.objects.find(o=>o.type==='arena' && Math.hypot(state.x-o.x, state.z-o.z)<o.r);
+    const banner = document.getElementById('arena-banner');
+    if(activeArena){ banner.style.display='block'; document.getElementById('arena-bet-val').textContent=activeArena.bet; }
+    else banner.style.display='none';
+    for(let e of state.entities){
+      e.cd = Math.max(0, e.cd - dt);
+      if(e.role==='golem' && e.hostile){
+        const ang = Math.atan2(state.x - e.x, state.z - e.z);
+        e.x += Math.sin(ang)*3.5*dt; e.z += Math.cos(ang)*3.5*dt;
+        e.y = getTerrainHeight(e.x, e.z); e.mesh.position.set(e.x, e.y, e.z);
+        if(Math.hypot(state.x-e.x, state.z-e.z)<2.4 && e.cd===0){
+          e.cd = 1.8; state.vy = 15; state.hp = Math.max(0, state.hp - 22);
+          SFX.play('golem'); notify('💥 Железный голем подбросил вас вверх! -22 ХП'); checkDeath();
+        }
+      } else if(e.isArenaFighter && activeArena && activeArena.active && e.arenaId===activeArena.id){
+        let target = {x:state.x, z:state.z, isPlayer:true};
+        for(let other of state.entities){
+          if(other!==e && other.arenaId===activeArena.id && Math.hypot(other.x-e.x, other.z-e.z)<Math.hypot(target.x-e.x, target.z-e.z)) target = other;
+        }
+        const ang = Math.atan2(target.x - e.x, target.z - e.z);
+        e.x += Math.sin(ang)*3.2*dt; e.z += Math.cos(ang)*3.2*dt;
+        e.mesh.position.set(e.x, e.y, e.z);
+        if(Math.hypot(target.x-e.x, target.z-e.z)<2.0 && e.cd===0){
+          e.cd = 1.4;
+          if(target.isPlayer){ state.hp = Math.max(0, state.hp - 12); SFX.play('hurt'); checkDeath(); }
+          else target.hp -= 18;
+        }
+      }
+    }
+    const ctxBtn = document.getElementById('btn-context');
+    let nearTarget = null;
+    for(let e of state.entities){
+      if(!e.isArenaFighter && e.role!=='golem' && e.role!=='cow' && Math.hypot(e.x-state.x, e.z-state.z)<3.2){
+        nearTarget = {kind:'npc', obj:e, label:'💬 Торговать'}; break;
+      }
+    }
+    if(!nearTarget){
+      for(let o of state.objects){
+        if(['workbench','chest','furnace'].includes(o.type) && Math.hypot(o.x-state.x, o.z-o.z)<3.0){
+          nearTarget = {kind:o.type, obj:o, label:'📦 Открыть'}; break;
+        }
+      }
+    }
+    if(nearTarget){
+      ctxBtn.style.display = 'flex'; ctxBtn.innerHTML = nearTarget.label;
+      ctxBtn.onclick = ()=>{
+        if(nearTarget.kind==='npc') openTrade(nearTarget.obj);
+        else if(nearTarget.kind==='workbench') openInventory(true);
+        else if(nearTarget.kind==='chest') openChest(nearTarget.obj);
+        else if(nearTarget.kind==='furnace') openFurnace();
+      };
+    } else ctxBtn.style.display = 'none';
+    document.getElementById('loc-info').textContent = `${Math.round(state.x)}, ${Math.round(state.z)} • ${state.inCave?'Катакомбы':inWater?'Океан/Вода':'Поверхность'}`;
+    document.getElementById('bar-hp').style.width = state.hp + '%';
+    document.getElementById('val-hp').textContent = Math.ceil(state.hp);
+    document.getElementById('bar-food').style.width = (state.food*10) + '%';
+    document.getElementById('val-food').textContent = Math.ceil(state.food);
+    document.getElementById('bar-water').style.width = (state.water*10) + '%';
+    document.getElementById('val-water').textContent = Math.ceil(state.water);
+  }
+  playerMesh.position.set(state.x, state.y, state.z);
+  playerMesh.rotation.y = state.yaw;
+  playerMesh.visible = state.camMode === 3;
+  if(state.finisherTimer > 0) state.finisherTimer -= dt;
+  const camDist = state.finisherTimer > 0 ? 11 : (state.camMode === 3 ? 5.5 : 0.1);
+  camera.position.set(
+    state.x - Math.sin(state.yaw)*camDist,
+    state.y + (state.finisherTimer > 0 ? 4.2 : (state.camMode===3 ? 2.8 : 1.75)),
+    state.z - Math.cos(state.yaw)*camDist
+  );
+  camera.lookAt(state.x + Math.sin(state.yaw)*4, state.y + 1.4, state.z + Math.cos(state.yaw)*4);
+  renderer.render(scene, camera);
+}
+// === МОДУЛЬ КРАСИВОЙ ГРАФИКИ, ТЕКСТУР, ОКОН, ДВЕРЕЙ И АНИМАЦИИ ===
+function makeTex(baseHex, noiseHex, lines=false, rep=1){
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = baseHex; ctx.fillRect(0,0,128,128);
+  for(let i=0;i<650;i++){
+    ctx.fillStyle = noiseHex;
+    ctx.globalAlpha = 0.08 + Math.random()*0.18;
+    ctx.fillRect(Math.random()*128, Math.random()*128, 3+Math.random()*5, 3+Math.random()*5);
+  }
+  if(lines){
+    ctx.globalAlpha = 0.25; ctx.fillStyle = '#000';
+    for(let y=0;y<128;y+=16) ctx.fillRect(0,y,128,2);
+    for(let x=0;x<128;x+=32) ctx.fillRect(x,0,2,128);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rep, rep);
+  return t;
+}
+
+const TEX = {};
+function buildTextures(){
+  TEX.grass = makeTex('#2d6a32', '#14532d', false, 60);
+  TEX.bark = makeTex('#4a2e18', '#291709', true, 1);
+  TEX.leaves = makeTex('#15803d', '#4ade80', false, 2);
+  TEX.wood = makeTex('#92400e', '#451a03', true, 2);
+  TEX.stone = makeTex('#64748b', '#1e293b', true, 2);
+  TEX.roof = makeTex('#7f1d1d', '#450a0a', true, 3);
+  TEX.water = makeTex('#0284c7', '#7dd3fc', false, 45);
+}
+
+// Улучшаем землю, воду и модель игрока после init3D
+const _origInit3D = init3D;
+init3D = function(){
+  buildTextures();
+  _origInit3D();
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  scene.children.forEach(c=>{
+    if(c.isMesh && c.geometry && c.geometry.type==='PlaneGeometry'){
+      if(c.position.y === 0){
+        c.material.map = TEX.water; c.material.needsUpdate = true;
+        window._waterMesh = c;
+      } else {
+        c.material.map = TEX.grass; c.material.needsUpdate = true;
+      }
+    }
+  });
+  // Детализированная модель игрока с руками, ногами и глазами
+  while(playerMesh.children.length) playerMesh.remove(playerMesh.children[0]);
+  const skin = new THREE.MeshStandardMaterial({color:0xfcd34d, roughness:0.6});
+  const shirt = new THREE.MeshStandardMaterial({color:0x2563eb, roughness:0.7});
+  const pants = new THREE.MeshStandardMaterial({color:0x1e293b, roughness:0.8});
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.65,0.85,0.35), shirt); torso.position.y = 1.15; torso.castShadow = true;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5), skin); head.position.y = 1.85; head.castShadow = true;
+  const eyeM = new THREE.MeshBasicMaterial({color:0x0f172a});
+  const eL = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,0.05), eyeM); eL.position.set(-0.12,1.88,0.25);
+  const eR = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,0.05), eyeM); eR.position.set(0.12,1.88,0.25);
+  playerMesh.armL = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.75,0.22), skin); playerMesh.armL.position.set(-0.46,1.15,0);
+  playerMesh.armR = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.75,0.22), skin); playerMesh.armR.position.set(0.46,1.15,0);
+  playerMesh.legL = new THREE.Mesh(new THREE.BoxGeometry(0.26,0.75,0.26), pants); playerMesh.legL.position.set(-0.18,0.38,0);
+  playerMesh.legR = new THREE.Mesh(new THREE.BoxGeometry(0.26,0.75,0.26), pants); playerMesh.legR.position.set(0.18,0.38,0);
+  playerMesh.add(torso, head, eL, eR, playerMesh.armL, playerMesh.armR, playerMesh.legL, playerMesh.legR);
+};
+
+  
+document.getElementById('btn-new-world').onclick = function(){
+  document.getElementById('menu-screen').style.display = 'none';
+  if(typeof generateWorld === 'function') generateWorld(true);
+};
+document.getElementById('btn-load-world').onclick = function(){
+  if(typeof loadGame === 'function' && loadGame()){
+    document.getElementById('menu-screen').style.display = 'none';
+  } else {
+    document.getElementById('menu-screen').style.display = 'none';
+    if(typeof generateWorld === 'function') generateWorld(true);
+  }
+};
+
+init3D();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
