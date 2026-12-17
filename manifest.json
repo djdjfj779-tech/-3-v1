@@ -3,13 +3,14 @@
   "short_name": "Выживание 3D",
   "description": "3D выживание, крафт, рыбалка, деревни и арена",
   "start_url": "/-3-v1/",
+  "scope": "/-3-v1/",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "https://flaticon.com",
+      "src": "icon.png",
       "sizes": "512x512",
       "type": "image/png"
     }
